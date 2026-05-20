@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CRE Apartment Analyzer</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #080d16;
+    --surface: #0f1824;
+    --surface2: #141f30;
+    --border: #1a2a3d;
+    --border2: #223045;
+    --gold: #d4a843;
+    --gold2: #a07830;
+    --green: #22c55e;
+    --green-bg: #0a1f10;
+    --green-bd: #1a4a28;
+    --red: #ef4444;
+    --red-bg: #1f0a0a;
+    --red-bd: #4a1a1a;
+    --amber: #f59e0b;
+    --blue: #3b82f6;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --dim: #94a3b8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 14px; min-height: 100vh; }
+  input[type=number] { -moz-appearance: textfield; }
+  input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; }
+
+  /* HEADER */
+  .header { background: linear-gradient(135deg, #0c1628, #080f1e); border-bottom: 1px solid var(--border); padding: 20px 24px 0; position: sticky; top: 0; z-index: 100; }
+  .header-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+  .header-title { }
+  .header-eyebrow { font-size: 10px; letter-spacing: 0.3em; color: var(--gold2); text-transform: uppercase; margin-bottom: 4px; }
+  .header-h1 { font-family: 'Bebas Neue', sans-serif; font-size: clamp(24px, 4vw, 40px); letter-spacing: 0.05em; line-height: 1; color: var(--text); }
+  .header-h1 span { color: var(--gold); }
+  .header-sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .grade-badge { text-align: center; background: var(--surface); border: 2px solid var(--grade-color, var(--gold)); border-radius: 12px; padding: 10px 20px; min-width: 140px; box-shadow: 0 0 30px color-mix(in srgb, var(--grade-color, var(--gold)) 20%, transparent); transition: all 0.4s; }
+  .grade-badge-label { font-size: 9px; letter-spacing: 0.15em; color: var(--muted); text-transform: uppercase; }
+  .grade-badge-letter { font-family: 'Bebas Neue', sans-serif; font-size: 52px; color: var(--grade-color, var(--gold)); line-height: 1; transition: color 0.4s; }
+  .grade-badge-name { font-size: 11px; font-weight: 700; color: var(--grade-color, var(--gold)); transition: color 0.4s; }
+  .grade-badge-pts { font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+  /* KPI STRIP */
+  .kpi-strip { display: grid; grid-template-columns: repeat(6, 1fr); gap: 1px; background: var(--border); border-radius: 10px 10px 0 0; overflow: hidden; }
+  .kpi-cell { background: var(--surface); padding: 10px 6px; text-align: center; transition: background 0.3s; }
+  .kpi-cell.good { background: var(--green-bg); }
+  .kpi-cell.bad { background: var(--red-bg); }
+  .kpi-label { font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 3px; }
+  .kpi-value { font-family: 'Bebas Neue', sans-serif; font-size: 18px; color: var(--gold); transition: color 0.3s; }
+  .kpi-cell.good .kpi-value { color: var(--green); }
+  .kpi-cell.bad .kpi-value { color: var(--red); }
+
+  /* TABS */
+  .tabs { display: flex; gap: 6px; padding: 12px 0 0; overflow-x: auto; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab-btn { background: transparent; color: var(--muted); border: 1px solid var(--border); border-radius: 8px; padding: 7px 14px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; transition: all 0.2s; white-space: nowrap; font-family: 'DM Sans', sans-serif; }
+  .tab-btn.active { background: var(--gold); color: #000; border-color: var(--gold); }
+  .tab-btn:hover:not(.active) { border-color: var(--gold2); color: var(--gold2); }
+
+  /* LAYOUT */
+  .main { max-width: 1100px; margin: 0 auto; padding: 24px; }
+  .two-col { display: grid; grid-template-columns: 320px 1fr; gap: 24px; }
+  @media(max-width: 768px) { .two-col { grid-template-columns: 1fr; } .kpi-strip { grid-template-columns: repeat(3,1fr); } }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* INPUTS */
+  .section { margin-bottom: 28px; }
+  .section-title { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+  .section-bar { width: 3px; height: 16px; background: var(--gold); border-radius: 2px; }
+  .section-label { font-size: 11px; font-weight: 700; letter-spacing: 0.15em; text-transform: uppercase; color: var(--gold); }
+  .inp-group { margin-bottom: 12px; }
+  .inp-label { display: flex; justify-content: space-between; margin-bottom: 4px; }
+  .inp-label-text { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .inp-hint { font-size: 10px; color: var(--gold2); font-style: italic; }
+  .inp-wrap { display: flex; align-items: center; background: #0a1220; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; transition: border-color 0.2s; }
+  .inp-wrap:focus-within { border-color: var(--gold2); }
+  .inp-pre, .inp-suf { padding: 9px 11px; font-size: 13px; font-weight: 700; color: var(--gold); border-right: 1px solid var(--border); min-width: 32px; text-align: center; white-space: nowrap; }
+  .inp-suf { border-right: none; border-left: 1px solid var(--border); color: var(--muted); font-weight: 400; }
+  .inp-wrap input { flex: 1; background: transparent; border: none; outline: none; color: var(--text); padding: 9px 12px; font-size: 14px; font-family: 'DM Sans', sans-serif; width: 100%; }
+
+  /* CARDS */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  @media(max-width:500px) { .grid-3,.grid-4 { grid-template-columns: repeat(2,1fr); } }
+  .card { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 14px; text-align: center; transition: all 0.3s; }
+  .card.green { background: var(--green-bg); border-color: var(--green-bd); }
+  .card.red { background: var(--red-bg); border-color: var(--red-bd); }
+  .card.gold { background: #120f03; border-color: #3a2a08; }
+  .card-label { font-size: 9px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+  .card-value { font-family: 'Bebas Neue', sans-serif; font-size: 22px; color: var(--gold); line-height: 1; transition: color 0.3s; }
+  .card.green .card-value { color: var(--green); }
+  .card.red .card-value { color: var(--red); }
+  .card.lg .card-value { font-size: 28px; }
+  .card-sub { font-size: 10px; color: var(--muted); margin-top: 4px; }
+
+  /* INCOME STATEMENT */
+  .is-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; }
+  .is-row.indent { padding-left: 28px; }
+  .is-row.divider { border-top: 1px solid var(--border); margin-top: 4px; }
+  .is-row.bold { font-weight: 700; }
+  .is-row.large { font-size: 13px; background: var(--surface2); }
+  .is-row.highlight { background: var(--green-bg); border-radius: 8px; margin-top: 4px; }
+  .is-row.highlight.bad { background: var(--red-bg); }
+  .is-label { color: var(--dim); }
+  .is-row.bold .is-label { color: var(--text); }
+  .is-value { font-weight: 700; }
+  .is-value.pos { color: var(--gold); }
+  .is-value.neg { color: var(--red); }
+  .is-value.green { color: var(--green); }
+  .is-value.large { font-family: 'Bebas Neue', sans-serif; font-size: 16px; }
+
+  /* CHECK ROWS */
+  .check-row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 8px; margin-bottom: 6px; }
+  .check-row.pass { background: var(--green-bg); }
+  .check-row.warn { background: #1a1408; }
+  .check-row.fail { background: var(--red-bg); }
+  .check-icon { font-size: 14px; font-weight: 900; width: 20px; text-align: center; }
+  .check-row.pass .check-icon { color: var(--green); }
+  .check-row.warn .check-icon { color: var(--amber); }
+  .check-row.fail .check-icon { color: var(--red); }
+  .check-text { font-size: 13px; }
+  .check-row.pass .check-text { color: var(--text); }
+  .check-row.warn .check-text { color: var(--amber); }
+  .check-row.fail .check-text { color: var(--muted); }
+
+  /* TABLE */
+  .tbl { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .tbl th { padding: 10px 12px; text-align: right; color: var(--gold); font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; border-bottom: 1px solid var(--border); white-space: nowrap; background: var(--surface2); }
+  .tbl th:first-child { text-align: left; }
+  .tbl td { padding: 9px 12px; text-align: right; border-bottom: 1px solid var(--border); }
+  .tbl td:first-child { text-align: left; font-family: 'Bebas Neue', sans-serif; color: var(--gold); }
+  .tbl tr:nth-child(even) td { background: var(--surface); }
+  .tbl tr:nth-child(odd) td { background: var(--surface2); }
+  .tbl .pos { color: var(--green); font-weight: 700; }
+  .tbl .neg { color: var(--red); font-weight: 700; }
+  .tbl .gold { color: var(--gold); }
+
+  /* CHART */
+  .chart-box { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .chart-box canvas { max-height: 220px; }
+
+  /* STRESS */
+  .stress-box { border-radius: 12px; padding: 20px; }
+  .stress-box.base { background: var(--green-bg); border: 1px solid var(--green-bd); }
+  .stress-box.stress { background: var(--red-bg); border: 1px solid var(--red-bd); }
+  .stress-title { font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 14px; }
+  .stress-box.base .stress-title { color: var(--green); }
+  .stress-box.stress .stress-title { color: var(--red); }
+  .stress-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid; }
+  .stress-box.base .stress-row { border-color: var(--green-bd); }
+  .stress-box.stress .stress-row { border-color: var(--red-bd); }
+  .stress-key { font-size: 12px; color: var(--dim); }
+  .stress-val { font-size: 14px; font-weight: 700; }
+
+  /* SAVE PANEL */
+  .save-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 20px; }
+  .save-panel-title { font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+  .save-inp { background: #0a1220; border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 13px; width: 100%; outline: none; margin-bottom: 10px; }
+  .save-inp:focus { border-color: var(--gold2); }
+  .btn { padding: 9px 18px; border-radius: 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; border: none; font-family: 'DM Sans', sans-serif; transition: all 0.2s; }
+  .btn-gold { background: var(--gold); color: #000; }
+  .btn-gold:hover { background: #e8b84d; }
+  .btn-outline { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+  .btn-outline:hover { border-color: var(--gold2); color: var(--gold2); }
+  .btn-red { background: transparent; color: var(--red); border: 1px solid var(--red-bd); font-size: 11px; padding: 6px 12px; }
+  .btn-red:hover { background: var(--red-bg); }
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .saved-list { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; max-height: 300px; overflow-y: auto; }
+  .saved-item { background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; cursor: pointer; transition: border-color 0.2s; }
+  .saved-item:hover { border-color: var(--gold2); }
+  .saved-item-info { flex: 1; min-width: 0; }
+  .saved-item-name { font-weight: 700; color: var(--text); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .saved-item-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .saved-item-grade { font-family: 'Bebas Neue', sans-serif; font-size: 28px; line-height: 1; }
+  .saved-item-btns { display: flex; gap: 6px; }
+  .empty-state { text-align: center; padding: 24px; color: var(--muted); font-size: 13px; }
+
+  /* SCORE BAR */
+  .score-bar-track { height: 8px; background: var(--border); border-radius: 4px; margin-top: 12px; overflow: hidden; }
+  .score-bar-fill { height: 100%; border-radius: 4px; transition: width 0.6s ease; }
+  .info-box { background: var(--surface2); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; font-size: 12px; color: var(--muted); line-height: 1.8; }
+
+  /* TOAST */
+  .toast { position: fixed; bottom: 24px; right: 24px; background: var(--surface); border: 1px solid var(--green-bd); border-radius: 10px; padding: 12px 18px; font-size: 13px; color: var(--green); font-weight: 600; z-index: 9999; transform: translateY(80px); opacity: 0; transition: all 0.3s; pointer-events: none; }
+  .toast.show { transform: translateY(0); opacity: 1; }
+  .toast.error { border-color: var(--red-bd); color: var(--red); }
+
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+</style>
+</head>
+<body>
+
+<div class="toast" id="toast"></div>
+
+<!-- HEADER -->
+<div class="header">
+  <div style="max-width:1100px;margin:0 auto;">
+    <div class="header-top">
+      <div class="header-title">
+        <div class="header-eyebrow">Commercial Real Estate</div>
+        <div class="header-h1">APARTMENT <span>DEAL ANALYZER</span></div>
+        <div class="header-sub">Professional underwriting · IRR · Stress Testing · Save & Compare Deals</div>
+      </div>
+      <div class="grade-badge" id="gradeBadge">
+        <div class="grade-badge-label">Deal Grade</div>
+        <div class="grade-badge-letter" id="gradeLetterBig">—</div>
+        <div class="grade-badge-name" id="gradeNameBig">Enter a deal</div>
+        <div class="grade-badge-pts" id="gradePtsBig">0/16 pts</div>
+      </div>
+    </div>
+    <div class="kpi-strip" id="kpiStrip">
+      <div class="kpi-cell" id="kpi0"><div class="kpi-label">Cap Rate</div><div class="kpi-value">—</div></div>
+      <div class="kpi-cell" id="kpi1"><div class="kpi-label">Cash-on-Cash</div><div class="kpi-value">—</div></div>
+      <div class="kpi-cell" id="kpi2"><div class="kpi-label">DSCR</div><div class="kpi-value">—</div></div>
+      <div class="kpi-cell" id="kpi3"><div class="kpi-label">IRR</div><div class="kpi-value">—</div></div>
+      <div class="kpi-cell" id="kpi4"><div class="kpi-label">Equity Multiple</div><div class="kpi-value">—</div></div>
+      <div class="kpi-cell" id="kpi5"><div class="kpi-label">Annual Cash Flow</div><div class="kpi-value">—</div></div>
+    </div>
+    <div class="tabs">
+      <button class="tab-btn active" onclick="setTab(0)">Overview</button>
+      <button class="tab-btn" onclick="setTab(1)">Income & Expenses</button>
+      <button class="tab-btn" onclick="setTab(2)">Returns & Exit</button>
+      <button class="tab-btn" onclick="setTab(3)">Stress Test</button>
+      <button class="tab-btn" onclick="setTab(4)">Year-by-Year</button>
+      <button class="tab-btn" onclick="setTab(5)">Deal Score</button>
+      <button class="tab-btn" onclick="setTab(6)">💾 Saved Deals</button>
+    </div>
+  </div>
+</div>
+
+<div class="main">
+
+<!-- TAB 0: OVERVIEW -->
+<div class="tab-panel active" id="panel0">
+  <div class="two-col">
+    <div>
+      <div class="section">
+        <div class="section-title"><div class="section-bar"></div><div class="section-label">Property</div></div>
+        <div class="inp-group"><div class="inp-label"><span class="inp-label-text">Units</span><span class="inp-hint">16+ = Cardone target</span></div><div class="inp-wrap"><input type="number" id="units" value="16" oninput="calc()"></div></div>
+        <div class="inp-group"><div class="inp-label"><span class="inp-label-text">Rent / Unit / Month</span></div><div class="inp-wrap"><span class="inp-pre">$</span><input type="number" id="rentPerUnit" value="1348" oninput="calc()"></div></div>
+        <div class="inp-group"><div class="inp-label"><span class="inp-label-text">Other Annual Income</span><span class="inp-hint">Laundry, parking</span></div><div class="inp-wrap"><span class="inp-pre">$</span><input type="number" id="otherIncome" value="8000" oninput="calc()"></div></div>
+        <div class="inp-group"><div class="inp-label"><span class="inp-label-text">Vacancy Rate</span><span class="inp-hint">5–8% typical</span></div><div class="inp-wrap"><input type="number" id="vacancyRate" value="5" step="0.5" oninput="calc()"><span class="inp-suf">%</span></div></div>
+        <div class="inp-group"><div class="inp-label"><span class="inp-label-text">Credit Loss</span></div><div class="inp-wrap"><input type="number" id="creditLoss" value="1" step="0.5" oninput="calc()"><span class="inp-suf">%</span></div></div>
+      </div>
+      <div class="section">
+        <div class="section-title"><div class="section-bar"></div><div class="section-label">Financing</div></div>
+        <div class="inp-group"><div class="inp-label"><span class="inp-label-text">Purchase Price</span></div><div class="inp-wrap"><span class="inp-pre">$</span><input type="number" id="purchasePrice" value="2310000" oninput="calc()"></div></div>
+        <div class="inp-group"><div class="inp-label"><span class="inp-label-text">Closing Costs</span></div><div class="inp-wrap"><input type="number" id="closingCostPct" value="2" step="0.25" oninput="calc()"><span class="inp-suf">%</span></div></div>
+        <div class="inp-group"><div class="inp-label"><span class="inp-label-text">Upfront CapEx</span></div><div class="inp-wrap"><span class="inp-pre">$</span><input type="number" id="capexUpfront" value="0" oninput="calc()"></div></div>
+        <div class="inp-group"><div class="inp-label"><span class="inp-label-text">Down Payment</span></div><div class="inp-wrap"><input type="number" id="downPct" value="25" step="5" oninput="calc()"><span class="inp-suf">%</span></div></div>
+        <div class="inp-group"><div class="inp-label"><span class="inp-label-text">Interest Rate</span></div><div class="inp-wrap"><input type="number" id="interestRate" value="7" step="0.125" oninput="calc()"><span class="inp-suf">%</span></div></div>
+        <div class="inp-group"><div class="inp-label"><span class="inp-label-text">Amortization</span></div><div class="inp-wrap"><input type="number" id="amortYears" value="30" oninput="calc()"><span class="inp-suf">yrs</span></div></div>
+      </div>
+    </div>
+    <div>
+      <div class="section">
+        <div class="section-title"><div class="section-bar"></div><div class="section-label">Income Summary</div></div>
+        <div class="grid-3">
+          <div class="card gold"><div class="card-label">Gross Potential Income</div><div class="card-value" id="c_gpi">—</div><div class="card-sub">Annual</div></div>
+          <div class="card" id="cd_vacLoss"><div class="card-label">Vacancy + Credit Loss</div><div class="card-value" id="c_vacLoss">—</div><div class="card-sub">Annual loss</div></div>
+          <div class="card gold"><div class="card-label">Eff. Gross Income</div><div class="card-value" id="c_egi">—</div><div class="card-sub">After losses</div></div>
+        </div>
+      </div>
+      <div class="section">
+        <div class="section-title"><div class="section-bar"></div><div class="section-label">Key Metrics</div></div>
+        <div class="grid-3">
+          <div class="card" id="cd_noi"><div class="card-label">NOI</div><div class="card-value" id="c_noi">—</div><div class="card-sub">Net Operating Income</div></div>
+          <div class="card" id="cd_capRate"><div class="card-label">Cap Rate</div><div class="card-value" id="c_capRate">—</div><div class="card-sub">Target ≥ 6%</div></div>
+          <div class="card" id="cd_grm"><div class="card-label">GRM</div><div class="card-value" id="c_grm">—</div><div class="card-sub">Lower = better</div></div>
+          <div class="card" id="cd_oer"><div class="card-label">Op-Ex Ratio</div><div class="card-value" id="c_oer">—</div><div class="card-sub">Target ≤ 45%</div></div>
+          <div class="card" id="cd_beo"><div class="card-label">Break-Even Occ.</div><div class="card-value" id="c_beo">—</div><div class="card-sub">To cover all costs</div></div>
+          <div class="card"><div class="card-label">Price / Unit</div><div class="card-value" id="c_ppu">—</div><div class="card-sub">Per door</div></div>
+        </div>
+      </div>
+      <div class="section">
+        <div class="section-title"><div class="section-bar"></div><div class="section-label">Cash Flow & Debt</div></div>
+        <div class="grid-3">
+          <div class="card"><div class="card-label">Annual Debt Service</div><div class="card-value" id="c_ads">—</div><div class="card-sub" id="c_ads_sub">monthly</div></div>
+          <div class="card lg" id="cd_cf"><div class="card-label">Annual Cash Flow</div><div class="card-value" id="c_cf">—</div><div class="card-sub">After mortgage</div></div>
+          <div class="card" id="cd_cfmo"><div class="card-label">Monthly Cash Flow</div><div class="card-value" id="c_cfmo">—</div><div class="card-sub" id="c_cfpu">per unit</div></div>
+          <div class="card lg" id="cd_dscr"><div class="card-label">DSCR</div><div class="card-value" id="c_dscr">—</div><div class="card-sub">Target ≥ 1.25</div></div>
+          <div class="card lg" id="cd_coc"><div class="card-label">Cash-on-Cash</div><div class="card-value" id="c_coc">—</div><div class="card-sub">Target ≥ 8%</div></div>
+          <div class="card"><div class="card-label">Total Cash In</div><div class="card-value" id="c_tci">—</div><div class="card-sub">Down+closing+CapEx</div></div>
+        </div>
+      </div>
+      <div class="section">
+        <div class="section-title"><div class="section-bar"></div><div class="section-label">Cash Flow Trend</div></div>
+        <div class="chart-box"><canvas id="cfChart"></canvas></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TAB 1: INCOME & EXPENSES -->
+<div class="tab-panel" id="panel1">
+  <div class="two-col">
+    <div>
+      <div class="section">
+        <div class="section-title"><div class="section-bar"></div><div class="section-label">Annual Expenses</div></div>
+        <div class="inp-group"><div class="inp-label"><span class="inp-label-text">Property Taxes</span></div><div class="inp-wrap"><span class="inp-pre">$</span><input type="number" id="taxes" value="32000" oninput="calc()"></div></div>
+        <div class="inp-group"><div class="inp-label"><span class="inp-label-text">Insurance</span></div><div class="inp-wrap"><span class="inp-pre">$</span><input type="number" id="insurance" value="11000" oninput="calc()"></div></div>
+        <div class="inp-group"><div class="inp-label"><span class="inp-label-text">Maintenance & Repairs</span></div><div class="inp-wrap"><span class="inp-pre">$</span><input type="number" id="maintenance" value="22000" oninput="calc()"></div></div>
+        <div class="inp-group"><div class="inp-label"><span class="inp-label-text">Property Management</span><span class="inp-hint">% of EGI</span></div><div class="inp-wrap"><input type="number" id="mgmtPct" value="8" step="0.5" oninput="calc()"><span class="inp-suf">%</span></div></div>
+        <div class="inp-group"><div class="inp-label"><span class="inp-label-text">Utilities (Landlord)</span></div><div class="inp-wrap"><span class="inp-pre">$</span><input type="number" id="utilities" value="12000" oninput="calc()"></div></div>
+        <div class="inp-group"><div class="inp-label"><span class="inp-label-text">Landscaping / Cleaning</span></div><div class="inp-wrap"><span class="inp-pre">$</span><input type="number" id="landscaping" value="3600" oninput="calc()"></div></div>
+        <div class="inp-group"><div class="inp-label"><span class="inp-label-text">Admin / Accounting</span></div><div class="inp-wrap"><span class="inp-pre">$</span><input type="number" id="admin" value="4800" oninput="calc()"></div></div>
+        <div class="inp-group"><div class="inp-label"><span class="inp-label-text">Reserves / Unit / Month</span><span class="inp-hint">$150–300 typical</span></div><div class="inp-wrap"><span class="inp-pre">$</span><input type="number" id="reserves" value="200" step="25" oninput="calc()"></div></div>
+        <div class="inp-group"><div class="inp-label"><span class="inp-label-text">Other Expenses</span></div><div class="inp-wrap"><span class="inp-pre">$</span><input type="number" id="otherExp" value="5000" oninput="calc()"></div></div>
+      </div>
+    </div>
+    <div>
+      <div class="section">
+        <div class="section-title"><div class="section-bar"></div><div class="section-label">Income Statement</div></div>
+        <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;" id="incomeStatement"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TAB 2: RETURNS & EXIT -->
+<div class="tab-panel" id="panel2">
+  <div class="two-col">
+    <div>
+      <div class="section">
+        <div class="section-title"><div class="section-bar"></div><div class="section-label">Hold & Exit</div></div>
+        <div class="inp-group"><div class="inp-label"><span class="inp-label-text">Hold Period</span></div><div class="inp-wrap"><input type="number" id="holdYears" value="10" oninput="calc()"><span class="inp-suf">yrs</span></div></div>
+        <div class="inp-group"><div class="inp-label"><span class="inp-label-text">Exit Cap Rate</span><span class="inp-hint">Higher = conservative</span></div><div class="inp-wrap"><input type="number" id="exitCapRate" value="6.5" step="0.25" oninput="calc()"><span class="inp-suf">%</span></div></div>
+        <div class="inp-group"><div class="inp-label"><span class="inp-label-text">Selling Costs</span></div><div class="inp-wrap"><input type="number" id="sellCostPct" value="4" step="0.25" oninput="calc()"><span class="inp-suf">%</span></div></div>
+        <div class="inp-group"><div class="inp-label"><span class="inp-label-text">Annual Rent Growth</span></div><div class="inp-wrap"><input type="number" id="rentGrowth" value="3" step="0.25" oninput="calc()"><span class="inp-suf">%</span></div></div>
+        <div class="inp-group"><div class="inp-label"><span class="inp-label-text">Annual Expense Growth</span></div><div class="inp-wrap"><input type="number" id="expGrowth" value="2" step="0.25" oninput="calc()"><span class="inp-suf">%</span></div></div>
+        <div class="inp-group"><div class="inp-label"><span class="inp-label-text">Annual Appreciation</span></div><div class="inp-wrap"><input type="number" id="appreciation" value="3" step="0.25" oninput="calc()"><span class="inp-suf">%</span></div></div>
+      </div>
+    </div>
+    <div>
+      <div class="section">
+        <div class="section-title"><div class="section-bar"></div><div class="section-label">Return Metrics</div></div>
+        <div class="grid-3">
+          <div class="card lg" id="cd_irr"><div class="card-label">IRR</div><div class="card-value" id="c_irr">—</div><div class="card-sub" id="c_irr_sub">Over hold period</div></div>
+          <div class="card lg" id="cd_em"><div class="card-label">Equity Multiple</div><div class="card-value" id="c_em">—</div><div class="card-sub">Total return on cash</div></div>
+          <div class="card lg" id="cd_tp"><div class="card-label">Total Profit</div><div class="card-value" id="c_tp">—</div><div class="card-sub">Cash + equity</div></div>
+          <div class="card gold"><div class="card-label">Exit Value</div><div class="card-value" id="c_ev">—</div><div class="card-sub" id="c_ev_sub">At exit cap rate</div></div>
+          <div class="card" id="cd_ep"><div class="card-label">Exit Proceeds</div><div class="card-value" id="c_ep">—</div><div class="card-sub">After loan & costs</div></div>
+          <div class="card"><div class="card-label">Total Cash Invested</div><div class="card-value" id="c_tci2">—</div><div class="card-sub">Down+closing+CapEx</div></div>
+        </div>
+      </div>
+      <div class="section">
+        <div class="section-title"><div class="section-bar"></div><div class="section-label">Equity & Value Growth</div></div>
+        <div class="chart-box"><canvas id="equityChart"></canvas></div>
+      </div>
+      <div class="section">
+        <div class="section-title"><div class="section-bar"></div><div class="section-label">Cumulative Cash Flow</div></div>
+        <div class="chart-box"><canvas id="cumChart"></canvas></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TAB 3: STRESS TEST -->
+<div class="tab-panel" id="panel3">
+  <div class="two-col">
+    <div>
+      <div class="section">
+        <div class="section-title"><div class="section-bar"></div><div class="section-label">Stress Inputs</div></div>
+        <div style="background:var(--red-bg);border:1px solid var(--red-bd);border-radius:10px;padding:12px 14px;margin-bottom:16px;font-size:12px;color:var(--muted);">
+          <strong style="color:var(--red);">⚠ Worst-Case Scenario</strong><br>If your deal survives these numbers, it's a fortress.
+        </div>
+        <div class="inp-group"><div class="inp-label"><span class="inp-label-text">Stress Vacancy Rate</span><span class="inp-hint">Recession level</span></div><div class="inp-wrap"><input type="number" id="stressVac" value="12" oninput="calc()"><span class="inp-suf">%</span></div></div>
+        <div class="inp-group"><div class="inp-label"><span class="inp-label-text">Stress Interest Rate</span><span class="inp-hint">Rate spike</span></div><div class="inp-wrap"><input type="number" id="stressRate" value="8.5" step="0.25" oninput="calc()"><span class="inp-suf">%</span></div></div>
+        <div class="inp-group"><div class="inp-label"><span class="inp-label-text">Rent Change</span><span class="inp-hint">Negative = rent drop</span></div><div class="inp-wrap"><input type="number" id="stressRent" value="-10" oninput="calc()"><span class="inp-suf">%</span></div></div>
+      </div>
+    </div>
+    <div>
+      <div class="section">
+        <div class="section-title"><div class="section-bar"></div><div class="section-label">Base vs Stress</div></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px;">
+          <div class="stress-box base">
+            <div class="stress-title">✓ Base Case</div>
+            <div class="stress-row"><span class="stress-key">NOI</span><span class="stress-val" style="color:var(--green)" id="s_baseNOI">—</span></div>
+            <div class="stress-row"><span class="stress-key">Cash Flow</span><span class="stress-val" style="color:var(--green)" id="s_baseCF">—</span></div>
+            <div class="stress-row"><span class="stress-key">DSCR</span><span class="stress-val" style="color:var(--green)" id="s_baseDSCR">—</span></div>
+            <div class="stress-row"><span class="stress-key">CoC Return</span><span class="stress-val" style="color:var(--green)" id="s_baseCoC">—</span></div>
+          </div>
+          <div class="stress-box stress">
+            <div class="stress-title">⚠ Stress Case</div>
+            <div class="stress-row"><span class="stress-key">NOI</span><span class="stress-val" id="s_stressNOI">—</span></div>
+            <div class="stress-row"><span class="stress-key">Cash Flow</span><span class="stress-val" id="s_stressCF">—</span></div>
+            <div class="stress-row"><span class="stress-key">DSCR</span><span class="stress-val" id="s_stressDSCR">—</span></div>
+            <div class="stress-row"><span class="stress-key">CoC Return</span><span class="stress-val" id="s_stressCoC">—</span></div>
+          </div>
+        </div>
+        <div class="section-title"><div class="section-bar"></div><div class="section-label">Stress Verdict</div></div>
+        <div id="stressChecks"></div>
+        <div class="info-box" style="margin-top:14px;">
+          <strong style="color:var(--text);">Cardone Rule:</strong> If your deal survives a 10–15% rent drop + 2% rate spike and still covers debt service, it's a fortress asset. Use this to negotiate — if it barely passes base case, you're overpaying.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TAB 4: YEAR BY YEAR -->
+<div class="tab-panel" id="panel4">
+  <div class="section">
+    <div class="section-title"><div class="section-bar"></div><div class="section-label" id="ybyTitle">10-Year Projections</div></div>
+    <div style="overflow-x:auto;"><table class="tbl" id="ybyTable"></table></div>
+  </div>
+  <div class="section">
+    <div class="section-title"><div class="section-bar"></div><div class="section-label">NOI vs Cash Flow</div></div>
+    <div class="chart-box"><canvas id="noiCfChart"></canvas></div>
+  </div>
+</div>
+
+<!-- TAB 5: DEAL SCORE -->
+<div class="tab-panel" id="panel5">
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;">
+    <div>
+      <div class="section">
+        <div class="section-title"><div class="section-bar"></div><div class="section-label">Scoring Criteria</div></div>
+        <div id="scoreChecks"></div>
+      </div>
+    </div>
+    <div>
+      <div class="section">
+        <div class="section-title"><div class="section-bar"></div><div class="section-label">Overall Verdict</div></div>
+        <div style="background:var(--surface);border:2px solid var(--grade-color,var(--gold));border-radius:16px;padding:28px;text-align:center;margin-bottom:20px;" id="verdictBox">
+          <div style="font-size:10px;letter-spacing:0.2em;color:var(--muted);text-transform:uppercase;margin-bottom:8px;">Deal Grade</div>
+          <div style="font-family:'Bebas Neue',sans-serif;font-size:96px;line-height:1;" id="verdictGrade">—</div>
+          <div style="font-size:18px;font-weight:700;" id="verdictName">—</div>
+          <div style="font-size:13px;color:var(--muted);margin-top:6px;" id="verdictPts">—</div>
+          <div class="score-bar-track"><div class="score-bar-fill" id="scoreBarFill" style="width:0%;background:var(--gold)"></div></div>
+        </div>
+        <div class="grid-2" style="margin-bottom:20px;">
+          <div class="card" id="cd_irr2"><div class="card-label">IRR</div><div class="card-value" id="c_irr2">—</div></div>
+          <div class="card" id="cd_em2"><div class="card-label">Equity Multiple</div><div class="card-value" id="c_em2">—</div></div>
+          <div class="card gold"><div class="card-label">Exit Value</div><div class="card-value" id="c_ev2">—</div></div>
+          <div class="card" id="cd_tp2"><div class="card-label">Total Profit</div><div class="card-value" id="c_tp2">—</div></div>
+        </div>
+        <div class="info-box">
+          <strong style="color:var(--text);">How to read this:</strong><br>
+          <span style="color:var(--green);">✓ Green</span> = Meets target (2 pts) &nbsp;·&nbsp;
+          <span style="color:var(--amber);">⚠ Amber</span> = Marginal (1 pt) &nbsp;·&nbsp;
+          <span style="color:var(--red);">✗ Red</span> = Fails (0 pts)<br><br>
+          <strong>A (80%+)</strong> = Go. &nbsp;<strong>B (65–79%)</strong> = Negotiate. &nbsp;<strong>C (50–64%)</strong> = Red flags. &nbsp;<strong>D/F</strong> = Walk away.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TAB 6: SAVED DEALS -->
+<div class="tab-panel" id="panel6">
+  <div style="max-width:700px;margin:0 auto;">
+    <div class="save-panel">
+      <div class="save-panel-title">💾 Save Current Deal</div>
+      <input type="text" class="save-inp" id="dealName" placeholder="Deal name (e.g. Mesa 4-Plex on Main St)">
+      <div class="btn-row">
+        <button class="btn btn-gold" onclick="saveDeal()">Save Deal</button>
+        <button class="btn btn-outline" onclick="clearInputs()">Clear All Inputs</button>
+        <button class="btn btn-outline" onclick="exportAll()">Export All (JSON)</button>
+        <label class="btn btn-outline" style="cursor:pointer;">Import JSON<input type="file" accept=".json" style="display:none" onchange="importDeals(event)"></label>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title"><div class="section-bar"></div><div class="section-label">Saved Deals</div></div>
+      <div id="savedList"></div>
+    </div>
+  </div>
+</div>
+
+</div><!-- /main -->
+
+<script>
+// ── UTILS ──────────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+const fmt = (v, d=0) => new Intl.NumberFormat('en-US',{maximumFractionDigits:d,minimumFractionDigits:d}).format(v||0);
+const fmtUSD = v => '$'+fmt(v);
+const fmtM = v => Math.abs(v)>=1e6 ? '$'+fmt(v/1e6,2)+'M' : fmtUSD(v);
+const fmtPct = (v,d=2) => fmt(v,d)+'%';
+
+function pmt(rate,nper,pv){
+  if(rate===0) return pv/nper;
+  return (pv*rate*Math.pow(1+rate,nper))/(Math.pow(1+rate,nper)-1);
+}
+
+function calcIRR(cfs, guess=0.1){
+  let r=guess;
+  for(let i=0;i<200;i++){
+    let npv=0,dnpv=0;
+    cfs.forEach((cf,t)=>{ npv+=cf/Math.pow(1+r,t); dnpv-=t*cf/Math.pow(1+r,t+1); });
+    const nr=r-npv/dnpv;
+    if(Math.abs(nr-r)<1e-7) return nr*100;
+    r=isFinite(nr)?nr:guess;
+  }
+  return r*100;
+}
+
+function loanBalance(loanAmt, mRate, monthlyMort, months){
+  let bal=loanAmt;
+  for(let i=0;i<months;i++){ const int=bal*mRate; bal-=(monthlyMort-int); }
+  return Math.max(0,bal);
+}
+
+function setCard(id, colorClass){ const el=$(id); if(!el) return; el.className='card'+(colorClass?' '+colorClass:''); }
+function setCardLg(id, colorClass){ const el=$(id); if(!el) return; el.className='card lg'+(colorClass?' '+colorClass:''); }
+function colorFor(val, greenThresh, warnThresh, higherBetter=true){
+  if(higherBetter) return val>=greenThresh?'green':val>=warnThresh?'':''+'red';
+  return val<=greenThresh?'green':val<=warnThresh?'':'red';
+}
+
+// ── CHARTS ────────────────────────────────────────────────────
+let charts = {};
+function destroyChart(id){ if(charts[id]){ charts[id].destroy(); delete charts[id]; } }
+
+function buildChart(id, type, labels, datasets, opts={}){
+  destroyChart(id);
+  const ctx = $(id);
+  if(!ctx) return;
+  charts[id] = new Chart(ctx, {
+    type, data:{labels,datasets},
+    options:{
+      responsive:true, maintainAspectRatio:true,
+      plugins:{ legend:{ display:datasets.length>1, labels:{color:'#64748b',font:{size:11}} } },
+      scales:{
+        x:{ ticks:{color:'#64748b',font:{size:11}}, grid:{color:'#1a2a3d'} },
+        y:{ ticks:{color:'#64748b',font:{size:10}, callback:v=>fmtM(v)}, grid:{color:'#1a2a3d'} }
+      },
+      ...opts
+    }
+  });
+}
+
+// ── MAIN CALC ─────────────────────────────────────────────────
+let R = {};
+
+function calc(){
+  const G = {
+    units: +($('units').value)||0,
+    rentPerUnit: +($('rentPerUnit').value)||0,
+    otherIncome: +($('otherIncome').value)||0,
+    vacancyRate: +($('vacancyRate').value)||0,
+    creditLoss: +($('creditLoss').value)||0,
+    purchasePrice: +($('purchasePrice').value)||0,
+    closingCostPct: +($('closingCostPct').value)||0,
+    capexUpfront: +($('capexUpfront').value)||0,
+    downPct: +($('downPct').value)||0,
+    interestRate: +($('interestRate').value)||0,
+    amortYears: +($('amortYears').value)||30,
+    taxes: +($('taxes').value)||0,
+    insurance: +($('insurance').value)||0,
+    maintenance: +($('maintenance').value)||0,
+    mgmtPct: +($('mgmtPct').value)||0,
+    utilities: +($('utilities').value)||0,
+    landscaping: +($('landscaping').value)||0,
+    admin: +($('admin').value)||0,
+    reserves: +($('reserves').value)||0,
+    otherExp: +($('otherExp').value)||0,
+    holdYears: +($('holdYears').value)||10,
+    exitCapRate: +($('exitCapRate').value)||6.5,
+    sellCostPct: +($('sellCostPct').value)||4,
+    rentGrowth: +($('rentGrowth').value)||3,
+    expGrowth: +($('expGrowth').value)||2,
+    appreciation: +($('appreciation').value)||3,
+    stressVac: +($('stressVac').value)||12,
+    stressRate: +($('stressRate').value)||8.5,
+    stressRent: +($('stressRent').value)||(-10),
+  };
+
+  // Income
+  const gpi = G.units * G.rentPerUnit * 12;
+  const vacLoss = gpi * (G.vacancyRate/100);
+  const clLoss = gpi * (G.creditLoss/100);
+  const egi = gpi - vacLoss - clLoss + G.otherIncome;
+  const mgmtFee = egi * (G.mgmtPct/100);
+  const reserveAmt = G.units * G.reserves * 12;
+  const fixedOpEx = G.taxes+G.insurance+G.maintenance+G.utilities+G.landscaping+G.admin+reserveAmt+G.otherExp;
+  const totalOpEx = fixedOpEx + mgmtFee;
+  const noi = egi - totalOpEx;
+  const opExRatio = egi>0 ? totalOpEx/egi*100 : 0;
+  const capRate = G.purchasePrice>0 ? noi/G.purchasePrice*100 : 0;
+  const grm = gpi>0 ? G.purchasePrice/gpi : 0;
+
+  // Financing
+  const closingCosts = G.purchasePrice * G.closingCostPct/100;
+  const downPayment = G.purchasePrice * G.downPct/100;
+  const loanAmt = G.purchasePrice - downPayment;
+  const totalCashIn = downPayment + closingCosts + G.capexUpfront;
+  const mRate = G.interestRate/100/12;
+  const nPay = G.amortYears*12;
+  const monthlyMort = pmt(mRate, nPay, loanAmt);
+  const annualDS = monthlyMort*12;
+  const cashFlow = noi - annualDS;
+  const coc = totalCashIn>0 ? cashFlow/totalCashIn*100 : 0;
+  const dscr = annualDS>0 ? noi/annualDS : 0;
+  const breakEvenOcc = (annualDS+totalOpEx-G.otherIncome)/gpi*100||0;
+  const ppu = G.units>0 ? G.purchasePrice/G.units : 0;
+
+  // Years
+  const years=[];
+  let cumCF = -totalCashIn;
+  for(let y=1;y<=G.holdYears;y++){
+    const rg = Math.pow(1+G.rentGrowth/100,y-1);
+    const eg = Math.pow(1+G.expGrowth/100,y-1);
+    const yGPI = gpi*rg;
+    const yVac = yGPI*(G.vacancyRate/100);
+    const yCL = yGPI*(G.creditLoss/100);
+    const yEGI = yGPI-yVac-yCL+G.otherIncome*rg;
+    const yMgmt = yEGI*(G.mgmtPct/100);
+    const yOpEx = fixedOpEx*eg+yMgmt;
+    const yNOI = yEGI-yOpEx;
+    const yCF = yNOI-annualDS;
+    const yVal = G.appreciation>0 ? G.purchasePrice*Math.pow(1+G.appreciation/100,y) : yNOI/(G.exitCapRate/100);
+    const yBal = loanBalance(loanAmt,mRate,monthlyMort,y*12);
+    const yEquity = yVal-yBal;
+    cumCF+=yCF;
+    years.push({y,yNOI,yCF,yVal,yBal,yEquity,yGPI,cumCF});
+  }
+
+  // Exit
+  const exitNOI = years[G.holdYears-1]?.yNOI||noi;
+  const exitVal = exitNOI/(G.exitCapRate/100);
+  const exitBal = loanBalance(loanAmt,mRate,monthlyMort,G.holdYears*12);
+  const sellCost = exitVal*G.sellCostPct/100;
+  const exitProceeds = exitVal-exitBal-sellCost;
+  const totalCashCF = years.reduce((a,y)=>a+y.yCF,0);
+  const totalProfit = exitProceeds+totalCashCF-totalCashIn;
+  const equityMultiple = totalCashIn>0?(exitProceeds+totalCashCF)/totalCashIn:0;
+  const irrCFs=[-totalCashIn,...years.map(y=>y.yCF)];
+  irrCFs[irrCFs.length-1]+=exitProceeds;
+  const irr=calcIRR(irrCFs);
+
+  // Stress
+  const sGPI = gpi*(1+G.stressRent/100);
+  const sVacLoss = sGPI*(G.stressVac/100);
+  const sEGI = sGPI-sVacLoss+G.otherIncome;
+  const sMgmt = sEGI*(G.mgmtPct/100);
+  const sTotalOpEx = fixedOpEx+sMgmt;
+  const sNOI = sEGI-sTotalOpEx;
+  const sMRate = G.stressRate/100/12;
+  const sMort = pmt(sMRate,nPay,loanAmt);
+  const sDS = sMort*12;
+  const sCF = sNOI-sDS;
+  const sDSCR = sDS>0?sNOI/sDS:0;
+  const sCoC = totalCashIn>0?sCF/totalCashIn*100:0;
+
+  // Score
+  const scores=[
+    {l:`Cap Rate ≥ 6% (${fmtPct(capRate)})`, pass:capRate>=6, warn:capRate>=5},
+    {l:`Cash-on-Cash ≥ 8% (${fmtPct(coc)})`, pass:coc>=8, warn:coc>=5},
+    {l:`DSCR ≥ 1.25 (${fmt(dscr,2)})`, pass:dscr>=1.25, warn:dscr>=1.1},
+    {l:`Positive Cash Flow (${fmtUSD(cashFlow)})`, pass:cashFlow>0, warn:cashFlow>-5000},
+    {l:`IRR ≥ 15% (${fmtPct(irr,1)})`, pass:irr>=15, warn:irr>=10},
+    {l:`Equity Multiple ≥ 2x (${fmt(equityMultiple,2)}x)`, pass:equityMultiple>=2, warn:equityMultiple>=1.5},
+    {l:`Break-Even Occ. ≤ 70% (${fmtPct(breakEvenOcc)})`, pass:breakEvenOcc<=70, warn:breakEvenOcc<=80},
+    {l:`Op-Ex Ratio ≤ 45% (${fmtPct(opExRatio)})`, pass:opExRatio<=45, warn:opExRatio<=55},
+  ];
+  const score=scores.reduce((a,s)=>a+(s.pass?2:s.warn?1:0),0);
+  const maxScore=scores.length*2;
+  const scorePct=score/maxScore*100;
+  const gradeInfo = scorePct>=80?{g:'A',l:'Exceptional Deal',c:'#22c55e'}:
+    scorePct>=65?{g:'B',l:'Strong Deal',c:'#86efac'}:
+    scorePct>=50?{g:'C',l:'Marginal Deal',c:'#f59e0b'}:
+    scorePct>=35?{g:'D',l:'Weak Deal',c:'#f97316'}:
+    {g:'F',l:'Pass On This',c:'#ef4444'};
+
+  R={G,gpi,vacLoss,clLoss,egi,mgmtFee,reserveAmt,totalOpEx,noi,opExRatio,capRate,grm,
+     closingCosts,downPayment,loanAmt,totalCashIn,monthlyMort,annualDS,cashFlow,coc,dscr,
+     breakEvenOcc,ppu,years,exitVal,exitBal,exitProceeds,totalProfit,equityMultiple,irr,
+     scores,score,maxScore,scorePct,gradeInfo,
+     stress:{sNOI,sCF,sDSCR,sCoC,sDS}};
+
+  updateUI();
+}
+
+function updateUI(){
+  const {G,gpi,vacLoss,clLoss,egi,mgmtFee,reserveAmt,totalOpEx,noi,opExRatio,capRate,grm,
+         closingCosts,downPayment,loanAmt,totalCashIn,monthlyMort,annualDS,cashFlow,coc,dscr,
+         breakEvenOcc,ppu,years,exitVal,exitProceeds,totalProfit,equityMultiple,irr,
+         scores,score,maxScore,scorePct,gradeInfo,stress} = R;
+
+  // Grade badge
+  const gb=$('gradeBadge'); if(gb) gb.style.setProperty('--grade-color',gradeInfo.c);
+  setText('gradeLetterBig',gradeInfo.g); setText('gradeNameBig',gradeInfo.l);
+  setText('gradePtsBig',`${score}/${maxScore} pts`);
+  setColor('gradeLetterBig',gradeInfo.c); setColor('gradeNameBig',gradeInfo.c);
+
+  // KPI strip
+  updateKPI(0, fmtPct(capRate), capRate>=6, capRate<5);
+  updateKPI(1, fmtPct(coc), coc>=8, coc<5);
+  updateKPI(2, fmt(dscr,2), dscr>=1.25, dscr<1.0);
+  updateKPI(3, fmtPct(irr,1), irr>=15, irr<10);
+  updateKPI(4, fmt(equityMultiple,2)+'x', equityMultiple>=2, equityMultiple<1.5);
+  updateKPI(5, fmtM(cashFlow), cashFlow>0, cashFlow<0);
+
+  // Overview cards
+  setText('c_gpi',fmtM(gpi)); setText('c_vacLoss',fmtM(vacLoss+clLoss)); setText('c_egi',fmtM(egi));
+  setText('c_noi',fmtM(noi)); setCard('cd_noi', noi>0?'green':'red');
+  setText('c_capRate',fmtPct(capRate)); setCard('cd_capRate', capRate>=6?'green':capRate>=5?'':'red');
+  setText('c_grm',fmt(grm,1)+'x'); setCard('cd_grm',grm<10?'green':'');
+  setText('c_oer',fmtPct(opExRatio)); setCard('cd_oer',opExRatio<=45?'green':opExRatio<=55?'':'red');
+  setText('c_beo',fmtPct(breakEvenOcc)); setCard('cd_beo',breakEvenOcc<=70?'green':breakEvenOcc<=80?'':'red');
+  setText('c_ppu',fmtM(ppu));
+  setText('c_ads',fmtM(annualDS)); setText('c_ads_sub','$'+fmt(monthlyMort)+'/mo');
+  setText('c_cf',fmtM(cashFlow)); setCardLg('cd_cf',cashFlow>0?'green':'red');
+  setText('c_cfmo',fmtM(cashFlow/12)); setCard('cd_cfmo',cashFlow>0?'green':'red');
+  setText('c_cfpu','$'+fmt(cashFlow/G.units/12)+'/unit/mo');
+  setText('c_dscr',fmt(dscr,2)); setCardLg('cd_dscr',dscr>=1.25?'green':dscr>=1.0?'':'red');
+  setText('c_coc',fmtPct(coc)); setCardLg('cd_coc',coc>=8?'green':coc>=5?'':'red');
+  setText('c_tci',fmtM(totalCashIn));
+
+  // Income statement
+  const isEl=$('incomeStatement');
+  if(isEl){
+    const rows=[
+      {l:'Gross Potential Income',v:gpi,bold:true},
+      {l:`Vacancy Loss (${G.vacancyRate}%)`,v:-vacLoss,indent:true},
+      {l:`Credit Loss (${G.creditLoss}%)`,v:-clLoss,indent:true},
+      {l:'Other Income',v:G.otherIncome,indent:true},
+      {l:'Effective Gross Income',v:egi,bold:true,divider:true},
+      {l:'Property Taxes',v:-G.taxes,indent:true},
+      {l:'Insurance',v:-G.insurance,indent:true},
+      {l:'Maintenance',v:-G.maintenance,indent:true},
+      {l:`Management (${G.mgmtPct}%)`,v:-mgmtFee,indent:true},
+      {l:'Utilities',v:-G.utilities,indent:true},
+      {l:'Landscaping',v:-G.landscaping,indent:true},
+      {l:'Admin',v:-G.admin,indent:true},
+      {l:`Reserves ($${G.reserves}/unit/mo)`,v:-reserveAmt,indent:true},
+      {l:'Other',v:-G.otherExp,indent:true},
+      {l:'Total Operating Expenses',v:-totalOpEx,bold:true,divider:true},
+      {l:'NET OPERATING INCOME',v:noi,bold:true,large:true,divider:true},
+      {l:'Annual Debt Service',v:-annualDS,indent:true},
+      {l:'CASH FLOW BEFORE TAX',v:cashFlow,bold:true,large:true,highlight:true},
+    ];
+    isEl.innerHTML=rows.map(r=>{
+      const cls=['is-row',r.indent?'indent':'',r.bold?'bold':'',r.large?'large':'',r.divider?'divider':'',r.highlight?(cashFlow>0?'highlight':'highlight bad'):''].filter(Boolean).join(' ');
+      const vcls=r.highlight?(cashFlow>0?'is-value green large':'is-value neg large'):r.large?'is-value pos large':r.v<0?'is-value neg':r.bold?'is-value pos':'is-value';
+      return `<div class="${cls}"><span class="is-label">${r.l}</span><span class="${vcls}">${r.v<0?'-$'+fmt(Math.abs(r.v)):'$'+fmt(r.v)}</span></div>`;
+    }).join('');
+  }
+
+  // Returns tab
+  setText('c_irr',fmtPct(irr,1)); setText('c_irr_sub',`Over ${G.holdYears} years`);
+  setCardLg('cd_irr',irr>=15?'green':irr>=10?'':'red');
+  setText('c_em',fmt(equityMultiple,2)+'x'); setCardLg('cd_em',equityMultiple>=2?'green':equityMultiple>=1.5?'':'red');
+  setText('c_tp',fmtM(totalProfit)); setCardLg('cd_tp',totalProfit>0?'green':'red');
+  setText('c_ev',fmtM(exitVal)); setText('c_ev_sub',`At ${G.exitCapRate}% cap`);
+  setText('c_ep',fmtM(exitProceeds)); setCard('cd_ep',exitProceeds>0?'green':'red');
+  setText('c_tci2',fmtM(totalCashIn));
+
+  // Score tab
+  setText('c_irr2',fmtPct(irr,1)); setCard('cd_irr2',irr>=15?'green':irr>=10?'':'red');
+  setText('c_em2',fmt(equityMultiple,2)+'x'); setCard('cd_em2',equityMultiple>=2?'green':equityMultiple>=1.5?'':'red');
+  setText('c_ev2',fmtM(exitVal));
+  setText('c_tp2',fmtM(totalProfit)); setCard('cd_tp2',totalProfit>0?'green':'red');
+
+  const vb=$('verdictBox'); if(vb) vb.style.borderColor=gradeInfo.c;
+  setText('verdictGrade',gradeInfo.g); setColor('verdictGrade',gradeInfo.c);
+  setText('verdictName',gradeInfo.l); setColor('verdictName',gradeInfo.c);
+  setText('verdictPts',`${score} / ${maxScore} points`);
+  const sbf=$('scoreBarFill'); if(sbf){ sbf.style.width=scorePct+'%'; sbf.style.background=gradeInfo.c; }
+
+  const sc=$('scoreChecks');
+  if(sc) sc.innerHTML=scores.map(s=>{
+    const cls=s.pass?'pass':s.warn?'warn':'fail';
+    const icon=s.pass?'✓':s.warn?'⚠':'✗';
+    return `<div class="check-row ${cls}"><span class="check-icon">${icon}</span><span class="check-text">${s.l}</span></div>`;
+  }).join('');
+
+  // Stress
+  setText('s_baseNOI',fmtUSD(noi)); setText('s_baseCF',fmtUSD(cashFlow));
+  setText('s_baseDSCR',fmt(dscr,2)); setText('s_baseCoC',fmtPct(coc));
+  setText('s_stressNOI',fmtUSD(stress.sNOI)); setColor('s_stressNOI',stress.sNOI<noi?'#ef4444':'#22c55e');
+  setText('s_stressCF',fmtUSD(stress.sCF)); setColor('s_stressCF',stress.sCF<0?'#ef4444':'#22c55e');
+  setText('s_stressDSCR',fmt(stress.sDSCR,2)); setColor('s_stressDSCR',stress.sDSCR<1.0?'#ef4444':stress.sDSCR<1.25?'#f59e0b':'#22c55e');
+  setText('s_stressCoC',fmtPct(stress.sCoC)); setColor('s_stressCoC',stress.sCoC<0?'#ef4444':'#22c55e');
+
+  const stressChecks=[
+    {l:`Deal cash flows under ${G.stressVac}% vacancy`, pass:stress.sCF>0, warn:stress.sCF>-5000},
+    {l:'DSCR stays above 1.0 (lender minimum)', pass:stress.sDSCR>=1.0, warn:stress.sDSCR>=0.9},
+    {l:'DSCR stays above 1.25 (target)', pass:stress.sDSCR>=1.25},
+    {l:'Cash-on-Cash stays positive', pass:stress.sCoC>0, warn:stress.sCoC>-3},
+    {l:'NOI covers debt service at stress rate', pass:stress.sNOI>stress.sDS},
+  ];
+  const stEl=$('stressChecks');
+  if(stEl) stEl.innerHTML=stressChecks.map(s=>{
+    const cls=s.pass?'pass':s.warn?'warn':'fail';
+    const icon=s.pass?'✓':s.warn?'⚠':'✗';
+    return `<div class="check-row ${cls}"><span class="check-icon">${icon}</span><span class="check-text">${s.l}</span></div>`;
+  }).join('');
+
+  // Year-by-year table
+  if($('ybyTitle')) $('ybyTitle').textContent=`${G.holdYears}-Year Cash Flow Projections`;
+  const tbl=$('ybyTable');
+  if(tbl){
+    tbl.innerHTML=`<thead><tr>
+      <th style="text-align:left">Year</th><th>Gross Rent</th><th>NOI</th><th>Debt Service</th>
+      <th>Cash Flow</th><th>Property Value</th><th>Loan Balance</th><th>Equity</th><th>Cum. CF</th>
+    </tr></thead><tbody>`+years.map((y,i)=>`<tr>
+      <td>Y${y.y}</td>
+      <td class="gold">${fmtUSD(y.yGPI)}</td>
+      <td>${fmtUSD(y.yNOI)}</td>
+      <td style="color:var(--muted)">${fmtUSD(annualDS)}</td>
+      <td class="${y.yCF>=0?'pos':'neg'}">${fmtUSD(y.yCF)}</td>
+      <td class="gold">${fmtM(y.yVal)}</td>
+      <td style="color:var(--muted)">${fmtM(y.yBal)}</td>
+      <td class="pos">${fmtM(y.yEquity)}</td>
+      <td class="${y.cumCF>=0?'pos':'neg'}">${fmtM(y.cumCF)}</td>
+    </tr>`).join('')+'</tbody>';
+  }
+
+  // Charts
+  const labels = years.map(y=>`Y${y.y}`);
+  buildChart('cfChart','bar',labels,[{label:'Cash Flow',data:years.map(y=>Math.round(y.yCF)),backgroundColor:years.map(y=>y.yCF>=0?'#22c55e88':'#ef444488'),borderColor:years.map(y=>y.yCF>=0?'#22c55e':'#ef4444'),borderWidth:1,borderRadius:4}]);
+  buildChart('equityChart','line',labels,[
+    {label:'Property Value',data:years.map(y=>Math.round(y.yVal)),borderColor:'#d4a843',borderWidth:2,pointRadius:0,tension:0.3,fill:false},
+    {label:'Equity',data:years.map(y=>Math.round(y.yEquity)),borderColor:'#22c55e',borderWidth:2,pointRadius:0,tension:0.3,fill:false},
+  ]);
+  buildChart('cumChart','line',labels,[{label:'Cumulative Cash Flow',data:years.map(y=>Math.round(y.cumCF)),borderColor:'#3b82f6',borderWidth:2,pointRadius:0,tension:0.3,fill:true,backgroundColor:'#3b82f611'}]);
+  buildChart('noiCfChart','line',labels,[
+    {label:'NOI',data:years.map(y=>Math.round(y.yNOI)),borderColor:'#d4a843',borderWidth:2,pointRadius:0,tension:0.3},
+    {label:'Cash Flow',data:years.map(y=>Math.round(y.yCF)),borderColor:'#22c55e',borderWidth:2,pointRadius:0,tension:0.3},
+  ]);
+}
+
+function setText(id,val){ const el=$(id); if(el) el.textContent=val; }
+function setColor(id,col){ const el=$(id); if(el) el.style.color=col; }
+
+function updateKPI(i,val,good,bad){
+  const cell=$((`kpi${i}`));
+  if(!cell) return;
+  cell.className='kpi-cell'+(good?' good':bad?' bad':'');
+  cell.querySelector('.kpi-value').textContent=val;
+}
+
+// ── TABS ──────────────────────────────────────────────────────
+function setTab(i){
+  document.querySelectorAll('.tab-panel').forEach((p,j)=>p.classList.toggle('active',j===i));
+  document.querySelectorAll('.tab-btn').forEach((b,j)=>b.classList.toggle('active',j===i));
+}
+
+// ── SAVE/LOAD ─────────────────────────────────────────────────
+const STORAGE_KEY='cre_saved_deals';
+
+function getInputs(){
+  const fields=['units','rentPerUnit','otherIncome','vacancyRate','creditLoss','purchasePrice','closingCostPct','capexUpfront','downPct','interestRate','amortYears','taxes','insurance','maintenance','mgmtPct','utilities','landscaping','admin','reserves','otherExp','holdYears','exitCapRate','sellCostPct','rentGrowth','expGrowth','appreciation','stressVac','stressRate','stressRent'];
+  const data={};
+  fields.forEach(f=>{ const el=$(f); if(el) data[f]=el.value; });
+  return data;
+}
+
+function setInputs(data){
+  Object.entries(data).forEach(([k,v])=>{ const el=$(k); if(el) el.value=v; });
+  calc();
+}
+
+function clearInputs(){
+  const defaults={units:4,rentPerUnit:1200,otherIncome:0,vacancyRate:5,creditLoss:1,purchasePrice:500000,closingCostPct:2,capexUpfront:0,downPct:3.5,interestRate:7,amortYears:30,taxes:8000,insurance:4000,maintenance:6000,mgmtPct:8,utilities:3000,landscaping:1200,admin:1500,reserves:200,otherExp:2000,holdYears:10,exitCapRate:6.5,sellCostPct:4,rentGrowth:3,expGrowth:2,appreciation:3,stressVac:12,stressRate:8.5,stressRent:-10};
+  setInputs(defaults);
+  showToast('Inputs cleared');
+}
+
+function loadSaved(){ try{ return JSON.parse(localStorage.getItem(STORAGE_KEY)||'[]'); } catch{ return []; } }
+function writeSaved(deals){ localStorage.setItem(STORAGE_KEY,JSON.stringify(deals)); }
+
+function saveDeal(){
+  const name=$('dealName').value.trim();
+  if(!name){ showToast('Enter a deal name first','error'); return; }
+  const deals=loadSaved();
+  const id='deal_'+Date.now();
+  const grade=R.gradeInfo||{g:'?',l:'Unknown',c:'#d4a843'};
+  deals.push({id,name,date:new Date().toLocaleDateString(),inputs:getInputs(),grade:grade.g,gradeColor:grade.c,gradeLabel:grade.l,capRate:R.capRate||0,coc:R.coc||0,cashFlow:R.cashFlow||0,irr:R.irr||0});
+  writeSaved(deals);
+  $('dealName').value='';
+  renderSaved();
+  showToast(`"${name}" saved!`);
+}
+
+function loadDeal(id){
+  const deals=loadSaved();
+  const deal=deals.find(d=>d.id===id);
+  if(!deal) return;
+  setInputs(deal.inputs);
+  setTab(0);
+  showToast(`Loaded: ${deal.name}`);
+}
+
+function deleteDeal(id){
+  const deals=loadSaved().filter(d=>d.id!==id);
+  writeSaved(deals);
+  renderSaved();
+  showToast('Deal deleted');
+}
+
+function renderSaved(){
+  const el=$('savedList');
+  if(!el) return;
+  const deals=loadSaved();
+  if(!deals.length){ el.innerHTML='<div class="empty-state">No saved deals yet.<br>Run a deal and click "Save Deal" to store it here.</div>'; return; }
+  el.innerHTML='<div class="saved-list">'+deals.map(d=>`
+    <div class="saved-item">
+      <div class="saved-item-grade" style="color:${d.gradeColor||'#d4a843'}">${d.grade||'?'}</div>
+      <div class="saved-item-info" onclick="loadDeal('${d.id}')">
+        <div class="saved-item-name">${d.name}</div>
+        <div class="saved-item-meta">${d.date} · Cap Rate: ${(d.capRate||0).toFixed(1)}% · CoC: ${(d.coc||0).toFixed(1)}% · CF: $${Math.round(d.cashFlow||0).toLocaleString()}/yr · IRR: ${(d.irr||0).toFixed(1)}%</div>
+      </div>
+      <div class="saved-item-btns">
+        <button class="btn btn-outline" style="font-size:11px;padding:6px 12px" onclick="loadDeal('${d.id}')">Load</button>
+        <button class="btn btn-red" onclick="deleteDeal('${d.id}')">Delete</button>
+      </div>
+    </div>`).join('')+'</div>';
+}
+
+function exportAll(){
+  const deals=loadSaved();
+  if(!deals.length){ showToast('No saved deals to export','error'); return; }
+  const blob=new Blob([JSON.stringify(deals,null,2)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download='cre_deals_'+new Date().toISOString().slice(0,10)+'.json'; a.click();
+  showToast('Exported!');
+}
+
+function importDeals(e){
+  const file=e.target.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=ev=>{ try{
+    const imported=JSON.parse(ev.target.result);
+    const existing=loadSaved();
+    const merged=[...existing,...imported.filter(d=>!existing.find(e=>e.id===d.id))];
+    writeSaved(merged); renderSaved();
+    showToast(`Imported ${imported.length} deal(s)`);
+  } catch{ showToast('Invalid JSON file','error'); } };
+  reader.readAsText(file);
+  e.target.value='';
+}
+
+function showToast(msg,type=''){
+  const t=$('toast'); t.textContent=msg; t.className='toast'+(type?' '+type:'');
+  setTimeout(()=>t.classList.add('show'),10);
+  setTimeout(()=>t.classList.remove('show'),2800);
+}
+
+// ── INIT ──────────────────────────────────────────────────────
+calc();
+renderSaved();
+</script>
+</body>
+</html>
